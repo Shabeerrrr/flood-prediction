@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Natural Disaster Prediction System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      :root { color-scheme: dark; }
+
+      #flood-preloader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        --fp-bg-1: url('https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&w=2400&q=80');
+        --fp-bg-2: url('https://images.unsplash.com/photo-1520962917960-522a86b2d3d3?auto=format&fit=crop&w=2400&q=80');
+        background:
+          var(--fp-bg-1),
+          var(--fp-bg-2),
+          radial-gradient(1200px 620px at 30% 10%, rgba(34, 211, 238, 0.10), transparent 55%),
+          radial-gradient(950px 600px at 80% 20%, rgba(59, 130, 246, 0.18), transparent 60%),
+          radial-gradient(900px 600px at 55% 80%, rgba(239, 68, 68, 0.06), transparent 62%),
+          linear-gradient(180deg, #050812 0%, #0b1220 55%, #050812 100%);
+        background-size: cover, cover, auto, auto, auto, auto;
+        background-position: center, center, center, center, center, center;
+        background-repeat: no-repeat;
+        background-blend-mode: soft-light, overlay, normal, normal, normal, normal;
+        color: #f8fafc;
+        font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+        overflow: hidden;
+        transition: opacity 650ms ease, transform 650ms ease;
+      }
+
+      #flood-preloader[data-state='hide'] {
+        opacity: 0;
+        transform: scale(1.01);
+        pointer-events: none;
+      }
+
+      .fp-noise {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0.08;
+        background-image:
+          radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 60%),
+          radial-gradient(circle at 80% 60%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 65%);
+        mix-blend-mode: overlay;
+      }
+
+      .fp-scene {
+        position: absolute;
+        inset: 0;
+      }
+
+      .fp-photo {
+        position: absolute;
+        inset: 0;
+        background-image: var(--fp-bg-1), var(--fp-bg-2);
+        background-size: cover, cover;
+        background-position: center, center;
+        background-blend-mode: soft-light;
+        opacity: 0.55;
+        filter: saturate(0.85) contrast(1.05) brightness(0.65);
+        mix-blend-mode: overlay;
+        transform: scale(1.02);
+      }
+
+      .fp-fog {
+        position: absolute;
+        inset: -20%;
+        background:
+          radial-gradient(900px 400px at 50% 30%, rgba(255,255,255,0.06), transparent 60%),
+          radial-gradient(700px 360px at 20% 70%, rgba(255,255,255,0.05), transparent 60%),
+          radial-gradient(800px 420px at 80% 80%, rgba(255,255,255,0.04), transparent 60%);
+        filter: blur(14px);
+        opacity: 0.55;
+        animation: fp-fog 10s ease-in-out infinite;
+      }
+      @keyframes fp-fog {
+        0%, 100% { transform: translate3d(-1%, -1%, 0) scale(1.02); }
+        50% { transform: translate3d(1.4%, 0.8%, 0) scale(1.04); }
+      }
+
+      .fp-city {
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(180deg, rgba(0,0,0,0.0) 0%, rgba(0,0,0,0.35) 30%, rgba(0,0,0,0.55) 100%),
+          radial-gradient(900px 420px at 50% 45%, rgba(11, 18, 32, 0.2), transparent 60%);
+      }
+
+      .fp-horizon {
+        position: absolute;
+        left: -10%;
+        right: -10%;
+        top: 30%;
+        height: 42%;
+        background:
+          radial-gradient(600px 240px at 30% 40%, rgba(248,250,252,0.06), transparent 70%),
+          radial-gradient(700px 260px at 70% 45%, rgba(248,250,252,0.05), transparent 70%),
+          linear-gradient(180deg, rgba(7, 11, 20, 0.25) 0%, rgba(7, 11, 20, 0.85) 100%);
+        filter: blur(0.2px);
+      }
+
+      /* Silhouette: buildings + flooded street + submerged vehicles */
+      .fp-silhouette {
+        position: absolute;
+        left: 50%;
+        top: 44%;
+        width: min(1200px, 110vw);
+        transform: translateX(-50%);
+        opacity: 0.72;
+        filter: drop-shadow(0 20px 40px rgba(0,0,0,0.55));
+      }
+
+      /* Emergency reflections */
+      .fp-lights {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background:
+          radial-gradient(320px 220px at 20% 72%, rgba(239, 68, 68, 0.16), transparent 65%),
+          radial-gradient(340px 260px at 78% 70%, rgba(59, 130, 246, 0.16), transparent 68%);
+        mix-blend-mode: screen;
+        animation: fp-lights 2.8s ease-in-out infinite;
+      }
+      @keyframes fp-lights {
+        0%, 100% { opacity: 0.55; }
+        50% { opacity: 0.85; }
+      }
+
+      /* Rain canvas */
+      #fp-rain {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0.55;
+      }
+
+      /* HUD overlays */
+      .fp-hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0.9;
+      }
+      .fp-grid {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px);
+        background-size: 72px 72px;
+        mask-image: radial-gradient(circle at 50% 40%, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 64%);
+        opacity: 0.55;
+      }
+      .fp-scan {
+        position: absolute;
+        left: -10%;
+        right: -10%;
+        top: -30%;
+        height: 50%;
+        background: linear-gradient(180deg, rgba(34,211,238,0) 0%, rgba(34,211,238,0.16) 40%, rgba(34,211,238,0) 100%);
+        filter: blur(1px);
+        animation: fp-scan 3.4s ease-in-out infinite;
+        mix-blend-mode: screen;
+        opacity: 0.8;
+      }
+      @keyframes fp-scan {
+        0% { transform: translateY(0%); }
+        100% { transform: translateY(260%); }
+      }
+
+      /* Water surface */
+      .fp-water {
+        position: absolute;
+        left: -10%;
+        right: -10%;
+        bottom: -8%;
+        height: 55%;
+        background:
+          radial-gradient(900px 300px at 50% 10%, rgba(34, 211, 238, 0.14), transparent 65%),
+          linear-gradient(180deg, rgba(59, 130, 246, 0.15) 0%, rgba(11, 18, 32, 0.35) 55%, rgba(5, 8, 18, 0.96) 100%);
+        filter: saturate(1.1);
+        transform: translateZ(0);
+      }
+      .fp-water:before,
+      .fp-water:after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-repeat: repeat-x;
+        background-position: 0 100%;
+        opacity: 0.65;
+      }
+      .fp-water:before {
+        background-image:
+          radial-gradient(circle at 14px 18px, rgba(248,250,252,0.12) 0 8px, transparent 9px);
+        background-size: 58px 62px;
+        animation: fp-wave 6.8s linear infinite;
+      }
+      .fp-water:after {
+        background-image:
+          radial-gradient(circle at 10px 10px, rgba(34,211,238,0.14) 0 7px, transparent 8px);
+        background-size: 64px 66px;
+        animation: fp-wave 9.4s linear infinite reverse;
+      }
+      @keyframes fp-wave { to { background-position: 640px 100%; } }
+
+      /* Rescue boats (silhouette + movement) */
+      .fp-boats {
+        position: absolute;
+        left: 50%;
+        bottom: 18%;
+        width: min(980px, 96vw);
+        transform: translateX(-50%);
+        pointer-events: none;
+        opacity: 0.95;
+      }
+      .fp-boat {
+        position: absolute;
+        width: 220px;
+        height: auto;
+        filter: drop-shadow(0 24px 26px rgba(0,0,0,0.55));
+        animation: fp-bob 3.2s ease-in-out infinite;
+      }
+      .fp-boat.b1 { left: 14%; top: 0; transform: scale(0.90); animation-delay: 0.2s; opacity: 0.85; }
+      .fp-boat.b2 { left: 62%; top: 22px; transform: scale(1.05); animation-delay: 0.8s; }
+      @keyframes fp-bob {
+        0%, 100% { transform: translateY(0px) rotate(-1deg); }
+        50% { transform: translateY(-10px) rotate(1.2deg); }
+      }
+
+      /* Content block */
+      .fp-center {
+        position: relative;
+        width: min(980px, calc(100vw - 40px));
+        padding: 28px;
+        border-radius: 28px;
+        border: 1px solid rgba(255,255,255,0.12);
+        background: linear-gradient(180deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.04) 100%);
+        box-shadow: 0 22px 70px rgba(0,0,0,0.55);
+        backdrop-filter: blur(18px);
+        overflow: hidden;
+      }
+      .fp-center:before {
+        content: '';
+        position: absolute;
+        inset: -1px;
+        border-radius: inherit;
+        padding: 1px;
+        background: linear-gradient(90deg, rgba(34,211,238,0.55), rgba(59,130,246,0.55), rgba(239,68,68,0.22));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        pointer-events: none;
+        opacity: 0.55;
+      }
+
+      .fp-title {
+        text-align: center;
+        letter-spacing: 0.12em;
+        font-weight: 800;
+        font-size: clamp(22px, 3.2vw, 42px);
+        color: rgba(248,250,252,0.96);
+        text-transform: uppercase;
+        opacity: 0;
+        transform: translateY(10px);
+        animation: fp-title-in 1.2s ease forwards;
+        text-shadow:
+          0 0 40px rgba(34,211,238,0.22),
+          0 0 80px rgba(59,130,246,0.12);
+      }
+      @keyframes fp-title-in {
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      .fp-title .glow {
+        background: linear-gradient(90deg, rgba(34,211,238,0.95), rgba(248,250,252,0.95), rgba(34,211,238,0.95));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 12px 25px rgba(34,211,238,0.12));
+      }
+
+      .fp-reflection {
+        margin: 12px auto 0;
+        width: min(720px, 96%);
+        height: 28px;
+        background: linear-gradient(180deg, rgba(34,211,238,0.24), rgba(34,211,238,0.0));
+        border-radius: 999px;
+        filter: blur(10px);
+        opacity: 0;
+        animation: fp-reflect-in 1.2s ease forwards;
+        animation-delay: 0.15s;
+      }
+      @keyframes fp-reflect-in { to { opacity: 0.75; } }
+
+      .fp-glitch {
+        position: relative;
+        display: inline-block;
+      }
+      .fp-glitch:before,
+      .fp-glitch:after {
+        content: attr(data-text);
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .fp-glitch:before {
+        color: rgba(34,211,238,0.55);
+        transform: translate(1px, 0);
+        animation: fp-glitch 2.8s ease-in-out infinite;
+      }
+      .fp-glitch:after {
+        color: rgba(59,130,246,0.45);
+        transform: translate(-1px, 0);
+        animation: fp-glitch 2.8s ease-in-out infinite 0.25s;
+      }
+      @keyframes fp-glitch {
+        0%, 88%, 100% { opacity: 0; }
+        90% { opacity: 0.55; }
+        92% { opacity: 0.15; }
+        94% { opacity: 0.4; }
+      }
+
+      .fp-team {
+        margin-top: 18px;
+        display: grid;
+        place-items: center;
+        gap: 10px;
+        opacity: 0;
+        transform: translateY(12px);
+        animation: fp-team-in 1.0s ease forwards;
+        animation-delay: 1.6s;
+      }
+      @keyframes fp-team-in { to { opacity: 1; transform: translateY(0); } }
+
+      .fp-teamline {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        border-radius: 999px;
+        border: 1px solid rgba(255,255,255,0.12);
+        background: rgba(255,255,255,0.04);
+      }
+
+      .fp-teamimg {
+        width: 56px;
+        height: 56px;
+        object-fit: cover;
+        border-radius: 18px;
+        border: 1px solid rgba(255,255,255,0.18);
+        box-shadow:
+          0 0 0 1px rgba(34,211,238,0.14),
+          0 16px 50px rgba(0,0,0,0.55);
+        opacity: 0;
+        transform: translateY(4px) scale(0.98);
+        animation: fp-teamimg-in 1.2s ease forwards;
+        animation-delay: 1.85s;
+      }
+      @keyframes fp-teamimg-in {
+        to { opacity: 1; transform: translateY(0px) scale(1); }
+      }
+
+      .fp-emblem {
+        width: 36px;
+        height: 36px;
+        border-radius: 14px;
+        border: 1px solid rgba(255,255,255,0.14);
+        background:
+          radial-gradient(circle at 30% 30%, rgba(34,211,238,0.22), transparent 60%),
+          radial-gradient(circle at 70% 70%, rgba(59,130,246,0.20), transparent 60%),
+          rgba(255,255,255,0.04);
+        display: grid;
+        place-items: center;
+        box-shadow: 0 0 0 1px rgba(34,211,238,0.12), 0 0 40px rgba(34,211,238,0.10);
+        opacity: 0;
+        animation: fp-emblem-on 1.2s ease forwards;
+        animation-delay: 1.85s;
+      }
+      @keyframes fp-emblem-on { to { opacity: 1; } }
+
+      .fp-teamname {
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        font-size: clamp(18px, 2.4vw, 24px);
+        color: rgba(248,250,252,0.92);
+        text-transform: uppercase;
+        position: relative;
+        text-shadow: 0 18px 40px rgba(0,0,0,0.55);
+      }
+
+      .fp-teamname:after {
+        content: '';
+        position: absolute;
+        left: 8%;
+        right: 8%;
+        bottom: -8px;
+        height: 2px;
+        background: linear-gradient(90deg, rgba(34,211,238,0), rgba(34,211,238,0.65), rgba(59,130,246,0.45), rgba(34,211,238,0));
+        opacity: 0.8;
+      }
+
+      .fp-droplets {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          radial-gradient(circle at 20% 30%, rgba(248,250,252,0.18) 0 2px, transparent 3px),
+          radial-gradient(circle at 45% 60%, rgba(248,250,252,0.14) 0 1.5px, transparent 2.5px),
+          radial-gradient(circle at 70% 35%, rgba(248,250,252,0.16) 0 1.8px, transparent 2.8px);
+        background-size: 140px 80px;
+        opacity: 0.0;
+        animation: fp-droplets 1.2s ease forwards;
+        animation-delay: 2.0s;
+      }
+      @keyframes fp-droplets { to { opacity: 0.55; } }
+
+      .fp-subline {
+        margin-top: 12px;
+        text-align: center;
+        font-size: 12px;
+        color: rgba(248,250,252,0.65);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        opacity: 0;
+        animation: fp-sub-in 1.0s ease forwards;
+        animation-delay: 1.2s;
+      }
+      @keyframes fp-sub-in { to { opacity: 1; } }
+
+      /* Water-rise wash-away layer */
+      .fp-rise {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 0%;
+        background:
+          radial-gradient(900px 240px at 50% 0%, rgba(248,250,252,0.16), transparent 65%),
+          linear-gradient(180deg, rgba(111, 79, 46, 0.18) 0%, rgba(11, 18, 32, 0.55) 55%, rgba(5, 8, 18, 0.98) 100%);
+        box-shadow: 0 -40px 90px rgba(0,0,0,0.55);
+        transition: height 1600ms cubic-bezier(0.2, 0.9, 0.18, 1);
+        overflow: hidden;
+        pointer-events: none;
+      }
+      .fp-rise:before {
+        content: '';
+        position: absolute;
+        left: -10%;
+        right: -10%;
+        top: -26px;
+        height: 56px;
+        background:
+          radial-gradient(circle at 22px 20px, rgba(248,250,252,0.22) 0 12px, transparent 13px);
+        background-size: 64px 64px;
+        opacity: 0.55;
+        filter: blur(1px);
+        animation: fp-foam 2.4s linear infinite;
+      }
+      @keyframes fp-foam { to { background-position: 640px 0; } }
+
+      .fp-splash {
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        transform: translateX(-50%);
+        width: min(900px, 110vw);
+        height: 220px;
+        opacity: 0;
+        background:
+          radial-gradient(closest-side at 50% 100%, rgba(248,250,252,0.22), rgba(248,250,252,0) 70%),
+          radial-gradient(closest-side at 35% 100%, rgba(34,211,238,0.12), rgba(34,211,238,0) 70%),
+          radial-gradient(closest-side at 65% 100%, rgba(59,130,246,0.12), rgba(59,130,246,0) 70%);
+        filter: blur(0.2px);
+        pointer-events: none;
+      }
+
+      #flood-preloader[data-phase='wash'] .fp-rise { height: 110%; }
+      #flood-preloader[data-phase='wash'] .fp-splash { opacity: 1; animation: fp-splash 1.0s ease-out forwards; }
+      @keyframes fp-splash {
+        0% { transform: translateX(-50%) translateY(30px) scale(0.98); opacity: 0; }
+        40% { opacity: 1; }
+        100% { transform: translateX(-50%) translateY(-26px) scale(1.02); opacity: 0; }
+      }
+
+      #flood-preloader[data-phase='wash'] .fp-team,
+      #flood-preloader[data-phase='wash'] .fp-title {
+        animation: fp-washout 1.0s ease forwards;
+      }
+      #flood-preloader[data-phase='wash'] .fp-team { animation-delay: 0.15s; }
+
+      @keyframes fp-washout {
+        to {
+          opacity: 0;
+          filter: blur(6px);
+          transform: translateY(22px);
+        }
+      }
+
+      /* Reduced motion */
+      @media (prefers-reduced-motion: reduce) {
+        #fp-rain { display: none; }
+        .fp-scan, .fp-water:before, .fp-water:after, .fp-boat, .fp-fog { animation: none !important; }
+        .fp-title, .fp-team, .fp-subline { animation: none !important; opacity: 1 !important; transform: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="flood-preloader" aria-label="Loading">
+      <div class="fp-scene" aria-hidden="true">
+        <div class="fp-photo"></div>
+        <div class="fp-city"></div>
+        <div class="fp-horizon"></div>
+        <div class="fp-lights"></div>
+        <canvas id="fp-rain"></canvas>
+        <div class="fp-water"></div>
+        <div class="fp-boats">
+          <svg class="fp-boat b1" viewBox="0 0 520 220" xmlns="http://www.w3.org/2000/svg">
+            <path d="M55 150c60 26 120 40 205 40s145-14 205-40c-22 44-58 62-116 70H171c-58-8-94-26-116-70Z" fill="rgba(15,23,42,0.90)"/>
+            <path d="M80 148c60 24 110 34 180 34s120-10 180-34" fill="none" stroke="rgba(34,211,238,0.35)" stroke-width="5" stroke-linecap="round"/>
+            <path d="M260 52v108" stroke="rgba(248,250,252,0.55)" stroke-width="10" stroke-linecap="round"/>
+            <path d="M260 64c84 18 132 62 155 116-88 5-135-27-155-58V64Z" fill="rgba(248,250,252,0.12)"/>
+          </svg>
+          <svg class="fp-boat b2" viewBox="0 0 520 220" xmlns="http://www.w3.org/2000/svg">
+            <path d="M55 150c60 26 120 40 205 40s145-14 205-40c-22 44-58 62-116 70H171c-58-8-94-26-116-70Z" fill="rgba(15,23,42,0.92)"/>
+            <path d="M80 148c60 24 110 34 180 34s120-10 180-34" fill="none" stroke="rgba(59,130,246,0.35)" stroke-width="5" stroke-linecap="round"/>
+            <path d="M260 52v108" stroke="rgba(248,250,252,0.62)" stroke-width="10" stroke-linecap="round"/>
+            <path d="M260 64c84 18 132 62 155 116-88 5-135-27-155-58V64Z" fill="rgba(248,250,252,0.14)"/>
+          </svg>
+        </div>
+
+        <svg class="fp-silhouette" viewBox="0 0 1400 380" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="fp-sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="rgba(248,250,252,0.06)"/>
+              <stop offset="60%" stop-color="rgba(248,250,252,0.02)"/>
+              <stop offset="100%" stop-color="rgba(0,0,0,0.0)"/>
+            </linearGradient>
+          </defs>
+          <g opacity="0.95">
+            <path d="M140 210h80V90h80v120h60V60h90v150h60V120h70v90h70V70h95v140h60V110h75v100h85V80h95v140h60V130h90v80h95V95h70v115h120v120H140Z" fill="rgba(2,6,23,0.85)"/>
+            <path d="M120 250h1160v70H120z" fill="rgba(2,6,23,0.92)"/>
+            <path d="M260 268h90v32h-90z" fill="rgba(248,250,252,0.06)"/>
+            <path d="M980 265h150v38H980z" fill="rgba(248,250,252,0.05)"/>
+            <path d="M420 280h120v28H420z" fill="rgba(248,250,252,0.05)"/>
+            <path d="M0 240h1400" stroke="url(#fp-sky)" stroke-width="24"/>
+          </g>
+        </svg>
+        <div class="fp-fog"></div>
+      </div>
+
+      <div class="fp-hud" aria-hidden="true">
+        <div class="fp-grid"></div>
+        <div class="fp-scan"></div>
+      </div>
+
+      <div class="fp-center">
+        <div class="fp-droplets" aria-hidden="true"></div>
+
+        <div class="fp-title" id="fp-title">
+          <span class="fp-glitch" data-text="FLOOD PREDICTION SYSTEM">
+            <span class="glow">FLOOD PREDICTION SYSTEM</span>
+          </span>
+        </div>
+        <div class="fp-reflection" aria-hidden="true"></div>
+        <div class="fp-subline">AI/ML Early Warning · Real-time Risk Scoring · Disaster Awareness</div>
+
+        <div class="fp-team" id="fp-team">
+          <div class="fp-teamline">
+            <img class="fp-teamimg" src="/preloader/pirates.jpg" alt="VAS CODE GAMA" loading="eager" decoding="async" />
+            <div class="fp-teamname"><strong>VAS CODE GAMA</strong></div>
+          </div>
+        </div>
+
+        <div class="fp-rise" aria-hidden="true"></div>
+        <div class="fp-splash" aria-hidden="true"></div>
+      </div>
+
+      <div class="fp-noise" aria-hidden="true"></div>
+    </div>
+
+    <script>
+      (function () {
+        const root = document.documentElement
+        const pre = document.getElementById('flood-preloader')
+        const rain = document.getElementById('fp-rain')
+
+        let appReady = false
+        let seqDone = false
+        let rainRunning = true
+
+        // Rain simulation (cinematic streaks)
+        const ctx = rain && rain.getContext ? rain.getContext('2d') : null
+        let drops = []
+
+        function resize() {
+          if (!rain) return
+          const dpr = Math.min(2, window.devicePixelRatio || 1)
+          rain.width = Math.floor(window.innerWidth * dpr)
+          rain.height = Math.floor(window.innerHeight * dpr)
+          rain.style.width = '100%'
+          rain.style.height = '100%'
+          if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          const count = Math.min(260, Math.floor((window.innerWidth * window.innerHeight) / 12000))
+          drops = new Array(count).fill(0).map(() => ({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            l: 12 + Math.random() * 26,
+            s: 10 + Math.random() * 18,
+            a: 0.15 + Math.random() * 0.22,
+          }))
+        }
+
+        function tick() {
+          if (!ctx || !rainRunning) return
+          ctx.clearRect(0, 0, window.innerWidth, window.innerHeight)
+          ctx.globalCompositeOperation = 'lighter'
+          for (let i = 0; i < drops.length; i++) {
+            const d = drops[i]
+            const gx = d.x + 1.8
+            const gy = d.y + d.l
+            ctx.strokeStyle = `rgba(170, 220, 255, ${d.a})`
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            ctx.moveTo(d.x, d.y)
+            ctx.lineTo(gx, gy)
+            ctx.stroke()
+
+            d.x += 1.8
+            d.y += d.s
+            if (d.y > window.innerHeight + 40) {
+              d.y = -40 - Math.random() * 120
+              d.x = Math.random() * window.innerWidth
+            }
+            if (d.x > window.innerWidth + 40) {
+              d.x = -40 - Math.random() * 120
+            }
+          }
+          ctx.globalCompositeOperation = 'source-over'
+          window.requestAnimationFrame(tick)
+        }
+
+        // Sequence timing
+        function runSequence() {
+          // Allow title/team animation to play, then wash-away
+          window.setTimeout(() => {
+            if (!pre) return
+            pre.setAttribute('data-phase', 'wash')
+
+            window.setTimeout(() => {
+              seqDone = true
+              maybeExit()
+            }, 1650)
+          }, 3600)
+        }
+
+        function maybeExit() {
+          if (!pre) return
+          if (!appReady || !seqDone) return
+          // Stop rain slightly before fade for performance
+          rainRunning = false
+          pre.setAttribute('data-state', 'hide')
+          window.setTimeout(() => {
+            pre.remove()
+          }, 750)
+        }
+
+        window.addEventListener('app:ready', () => {
+          appReady = true
+          maybeExit()
+        })
+
+        window.addEventListener('load', () => {
+          resize()
+          tick()
+          runSequence()
+        })
+
+        window.addEventListener('resize', () => {
+          resize()
+        })
+      })()
+    </script>
+
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
